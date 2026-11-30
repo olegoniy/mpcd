@@ -63,6 +63,7 @@ struct PolymerSamples
     void sampleBondVectors(const Polymer& polymer,std::size_t step);
     std::vector<double> maxBondLength;
     std::vector<Eigen::Vector3d> momentum;
+    std::vector<double> radiusOfGyration;
 };
 
 struct CoupledSamples

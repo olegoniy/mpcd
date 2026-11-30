@@ -12,7 +12,7 @@ void velocityVerletStep(Polymer& polymer)
     //polymer.wrapAllPositionsPBC();
     polymer.wrapPositions();
     // Compute forces at new positions
-    computeBondForces(polymer);
+    computeForces(polymer);
     polymer.v +=(0.5*polymer.dt/polymer.m) * (oldForces + polymer.f);
 }
 
@@ -29,7 +29,7 @@ PolymerSamples runPolymer(Polymer& polymer, std::size_t steps, std::size_t sampl
         samples.reserveBondVectors(steps/bondVectorEvery + 1);
 
     // Initial forces for velocity Verlet
-    computeBondForces(polymer);
+    computeForces(polymer);
 
     // Save initial state
     if (sampleEvery > 0)

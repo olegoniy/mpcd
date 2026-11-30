@@ -255,3 +255,65 @@ def test_isolated_polymer_energy_is_stable(polymer):
     ) / abs(energies.mean())
 
     assert relative_spread < 1e-3
+
+def test_radius_of_gyration_is_sampled():
+    polymer = make_polymer(3)
+
+    polymer.r[:] = np.array([
+        [4.0, 5.0, 5.0],
+        [5.0, 5.0, 5.0],
+        [6.0, 5.0, 5.0]
+    ])
+
+    samples = mpcd.runPolymer(
+        polymer,
+        0,
+        1,
+        0,
+        0
+    )
+
+    assert len(samples.radiusOfGyration) == 1
+
+    expected = mpcd.polymerRadiusOfGyration(polymer)
+
+    assert np.isclose(
+        samples.radiusOfGyration[0],
+        expected,
+        atol=1e-12
+    )
+
+def test_gyration_eigenvalues_for_linear_configuration():
+    polymer = make_polymer(2)
+
+    polymer.r[:] = np.array([
+        [4.0, 5.0, 5.0],
+        [6.0, 5.0, 5.0]
+    ])
+
+    eigenvalues = np.asarray(
+        mpcd.polymerGyrationEigenvalues(polymer)
+    )
+
+    assert np.allclose(
+        eigenvalues,
+        [0.0, 0.0, 1.0],
+        atol=1e-12
+    )
+
+def test_gyration_eigenvalues_sum_to_radius_of_gyration_squared():
+    polymer = make_polymer(10)
+
+    polymer.initPositionsRandomWalk()
+
+    eigenvalues = np.asarray(
+        mpcd.polymerGyrationEigenvalues(polymer)
+    )
+
+    radius = mpcd.polymerRadiusOfGyration(polymer)
+
+    assert np.isclose(
+        np.sum(eigenvalues),
+        radius**2,
+        atol=1e-12
+    )

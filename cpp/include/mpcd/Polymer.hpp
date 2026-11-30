@@ -8,6 +8,12 @@
 namespace mpcd
 {
 
+enum class SelfAvoidanceMode
+{
+    Off,
+    WCA
+};
+
 /**
  * @brief Represents a polymer chain used in the MPCD simulation.
  *
@@ -44,6 +50,11 @@ public:
     ImageMatrix images;
     /// Random number generator used for initialization.
     std::mt19937 rng;
+
+    SelfAvoidanceMode selfAvoidanceMode = SelfAvoidanceMode::Off;
+    double wcaSigma = 0.0;
+    double wcaEpsilon = 0.0;
+    double bendingStiffness = 0.0;
 
     /**
      * @brief Constructs a polymer object and allocates particle data.
@@ -89,7 +100,7 @@ public:
     /**
      * @brief Initializes monomer positions as a random walk.
      */
-    void initPositionsRandomWalk();
+    void initPositionsRandomWalk(double minDistance = 0.0);
 
     /**
      * @brief Initializes monomer positions as a straight chain.
@@ -140,6 +151,8 @@ public:
     void setVelocities(const ParticleMatrix& velocities);
     void wrapPositions();
     ParticleMatrix unwrappedPositions() const;
+    void setSelfAvoidance(SelfAvoidanceMode mode, double sigma = 0.0, double epsilon = 0.0);
+    void setBendingStiffness(double kappa);
 
 private:
     /**

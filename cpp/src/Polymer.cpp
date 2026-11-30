@@ -1,4 +1,5 @@
 #include <mpcd/Polymer.hpp>
+#include <stdexcept>
 
 #include <cmath>
 #include <random>
@@ -6,9 +7,17 @@
 namespace mpcd
 {
 
-void Polymer::initPositionsRandomWalk()
+
+void Polymer::initPositionsRandomWalk(double minDistance)
 {
+    if (!std::isfinite(minDistance) || minDistance < 0.0)
+        throw std::invalid_argument("Invalid minimum distance");
+
+    if (minDistance > 0.0 && minDistance >= 0.5 * box.minCoeff())
+        throw std::invalid_argument("Minimum distance too large for PBC");
+
     r.setZero();
+    images.setZero();
 
     std::uniform_real_distribution<double> unit(0.0, 1.0);
     std::uniform_real_distribution<double> bondScale(0.95, 1.05);
@@ -17,20 +26,69 @@ void Polymer::initPositionsRandomWalk()
     r(0, 1) = unit(rng) * box(1);
     r(0, 2) = unit(rng) * box(2);
 
+    constexpr std::size_t maxAttempts = 10000;
+    const double minDistanceSquared = minDistance * minDistance;
+
     for (std::size_t i = 1; i < N; ++i)
     {
-        Eigen::Vector3d direction = randomUnitVector();
-        Eigen::Vector3d step = r0 * direction * bondScale(rng);
+        bool accepted = false;
 
-        Eigen::Vector3d newPosition = r.row(i - 1).transpose() + step;
-        newPosition = wrapPositionPBC(newPosition);
-        r.row(i) = newPosition.transpose();
+        for (std::size_t attempt = 0; attempt < maxAttempts; ++attempt)
+        {
+            const Eigen::Vector3d direction = randomUnitVector();
+            const Eigen::Vector3d step = r0 * direction * bondScale(rng);
+
+            const Eigen::Vector3d candidate =
+                r.row(i - 1).transpose() + step;
+
+            bool valid = true;
+
+            if (minDistance > 0.0)
+            {
+                // Exclude the directly bonded neighbour i-1.
+                for (std::size_t j = 0; j + 1 < i; ++j)
+                {
+                    Eigen::Vector3d dr =
+                        candidate - r.row(j).transpose();
+
+                    for (Eigen::Index d = 0; d < 3; ++d)
+                    {
+                        dr(d) -= box(d) * std::round(dr(d) / box(d));
+                    }
+
+                    if (dr.squaredNorm() < minDistanceSquared)
+                    {
+                        valid = false;
+                        break;
+                    }
+                }
+            }
+
+            if (valid)
+            {
+                r.row(i) = candidate.transpose();
+                accepted = true;
+                break;
+            }
+        }
+
+        if (!accepted)
+        {
+            throw std::runtime_error(
+                "Failed to generate random walk without overlaps"
+            );
+        }
     }
+
+    wrapPositions();
 }
+
+
 
 void Polymer::initPositionsLinear()
 {
     r.setZero();
+    images.setZero();
 
     std::uniform_real_distribution<double> unit(0.0, 1.0);
     std::uniform_real_distribution<double> bondScale(0.95, 1.05);
@@ -39,16 +97,16 @@ void Polymer::initPositionsLinear()
     r(0, 1) = unit(rng) * box(1);
     r(0, 2) = unit(rng) * box(2);
 
-    Eigen::Vector3d direction = randomUnitVector();
-
-    Eigen::Vector3d step = r0 * direction;
+    const Eigen::Vector3d direction = randomUnitVector();
+    const Eigen::Vector3d step = r0 * direction;
 
     for (std::size_t i = 1; i < N; ++i)
     {
-        Eigen::Vector3d newPosition = r.row(i - 1).transpose() + step * bondScale(rng);;
-        newPosition = wrapPositionPBC(newPosition);
+        const Eigen::Vector3d newPosition = r.row(i - 1).transpose() + step * bondScale(rng);
         r.row(i) = newPosition.transpose();
     }
+
+    wrapPositions();
 }
 
 void Polymer::initVelocitiesNormal()
@@ -157,6 +215,14 @@ Eigen::Vector3d Polymer::randomUnitVector()
     );
 
     return v.normalized();
+}
+
+void Polymer::setBendingStiffness(double kappa)
+{
+    if (!std::isfinite(kappa) || kappa < 0.0)
+        throw std::invalid_argument("Bending stiffness must be finite and non-negative");
+
+    bendingStiffness = kappa;
 }
 
 }

@@ -84,6 +84,7 @@ void PolymerSamples::reserve(std::size_t n)
     kineticEnergy.reserve(n);
     potentialEnergy.reserve(n);
     totalEnergy.reserve(n);
+    radiusOfGyration.reserve(n);
 
     averageBondLength.reserve(n);
     endToEndDistance.reserve(n);
@@ -136,6 +137,8 @@ void PolymerSamples::sampleObservables(const Polymer& polymer, std::size_t step)
     endToEndDistance.push_back(polymerEndToEndDistance(polymer));
     maxBondLength.push_back(polymerMaxBondLength(polymer));
     momentum.push_back(polymerMomentum(polymer) );
+    radiusOfGyration.push_back(polymerRadiusOfGyration(polymer));   
+    
 }
 
 void PolymerSamples::sampleFrame(const Polymer& polymer, std::size_t step)
@@ -148,6 +151,13 @@ void PolymerSamples::sampleBondVectors(const Polymer& polymer, std::size_t step)
 {
     bondVectorSteps.push_back(step);
     bondVectors.push_back(polymerBondVectors(polymer));
+}
+
+void Polymer::setSelfAvoidance(SelfAvoidanceMode mode, double sigma, double epsilon)
+{
+    selfAvoidanceMode = mode;
+    wcaSigma = sigma;
+    wcaEpsilon = epsilon;
 }
 
 }

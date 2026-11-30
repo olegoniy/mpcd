@@ -4,6 +4,7 @@
 #include <mpcd/Polymer.hpp>
 #include <mpcd/mpcd.hpp>
 #include <Eigen/Dense>
+#include <Eigen/Eigenvalues>
 
 namespace mpcd 
 {
@@ -31,6 +32,9 @@ Eigen::Vector3d polymerCenterOfMass(const Polymer& polymer);
 Polymer::ParticleMatrix polymerPositionsRelativeToCenterOfMass(const Polymer& polymer);
 Eigen::Matrix3d polymerGyrationTensor(const Polymer& polymer);
 double polymerRadiusOfGyration(const Polymer& polymer);
+Eigen::Vector3d polymerGyrationEigenvalues(const Polymer& polymer);
+double polymerWCAPotentialEnergy(const Polymer& polymer);
+double polymerBendingPotentialEnergy(const Polymer& polymer);
 
 
 std::vector<double> solventRelativeSpeeds(const System& system);

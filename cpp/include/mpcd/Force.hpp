@@ -17,5 +17,7 @@ namespace mpcd
  * The resulting forces are written to polymer.f.
  */
 void computeBondForces(Polymer& polymer);
-
+void addWCAForces(Polymer& polymer);
+void computeForces(Polymer& polymer);
+void addBendingForces(Polymer& polymer);    
 }

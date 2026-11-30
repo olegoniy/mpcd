@@ -1,4 +1,5 @@
 #include <mpcd/Observables.hpp>
+#include <stdexcept>
 #include <vector>
 
 namespace mpcd 
@@ -76,16 +77,18 @@ double polymerPotentialEnergy(const Polymer& polymer)
     if (polymer.N < 2)
         return 0.0;
 
-    double potentialEnergy = 0.0;
+    double energy = 0.0;
     for (std::size_t i = 0; i < polymer.N - 1; ++i)
     {
         double bondLength = polymer.distancePBC(i, i + 1);
         double extension = bondLength - polymer.r0;
 
-        potentialEnergy += 0.5 * polymer.k * extension * extension;
+        energy += 0.5 * polymer.k * extension * extension;
     }
 
-    return potentialEnergy;
+    return energy
+    + polymerWCAPotentialEnergy(polymer)
+    + polymerBendingPotentialEnergy(polymer);
 }
 
 double polymerTotalEnergy(const Polymer& polymer)
@@ -135,10 +138,8 @@ double polymerAverageBondLength(const Polymer& polymer)
 
 double polymerEndToEndDistance(const Polymer& polymer)
 {
-    if (polymer.N < 2)
-        return 0.0;
-
-    return polymer.distancePBC(0, polymer.N - 1);
+    const Polymer::ParticleMatrix positions = polymer.unwrappedPositions();
+    return (positions.row(polymer.N - 1) - positions.row(0)).norm();
 }
 
 Eigen::Vector3d polymerMomentum(const Polymer& polymer)
@@ -199,6 +200,89 @@ double polymerRadiusOfGyration(const Polymer& polymer)
     const Eigen::Matrix3d gyrationTensor = polymerGyrationTensor(polymer);
 
     return std::sqrt(gyrationTensor.trace());
+}
+
+Eigen::Vector3d polymerGyrationEigenvalues(const Polymer& polymer)
+{
+    const Eigen::Matrix3d gyrationTensor = polymerGyrationTensor(polymer);
+    Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> solver(gyrationTensor);
+
+    return solver.eigenvalues();
+}
+
+double polymerWCAPotentialEnergy(const Polymer& polymer)
+{
+    if (polymer.selfAvoidanceMode == SelfAvoidanceMode::Off)
+        return 0.0;
+
+    const double sigma = polymer.wcaSigma;
+    const double epsilon = polymer.wcaEpsilon;
+    const double cutoff = std::pow(2.0, 1.0 / 6.0) * sigma;
+    const double cutoffSquared = cutoff * cutoff;
+
+    double energy = 0.0;
+
+    for (std::size_t i = 0; i < polymer.N; ++i)
+    {
+        for (std::size_t j = i + 2; j < polymer.N; ++j)
+        {
+            Eigen::Vector3d dr = polymer.r.row(i).transpose() - polymer.r.row(j).transpose();
+
+            for (Eigen::Index d = 0; d < 3; ++d)
+                dr(d) -= polymer.box(d) * std::round(dr(d) / polymer.box(d));
+
+            const double rSquared = dr.squaredNorm();
+
+            if (rSquared >= cutoffSquared)
+                continue;
+
+            if (rSquared == 0.0)
+                throw std::runtime_error("Overlapping monomers in WCA potential");
+
+            const double sigma2OverR2 = sigma * sigma / rSquared;
+            const double sigma6OverR6 = sigma2OverR2 * sigma2OverR2 * sigma2OverR2;
+            const double sigma12OverR12 = sigma6OverR6 * sigma6OverR6;
+
+            energy += 4.0 * epsilon * (sigma12OverR12 - sigma6OverR6) + epsilon;
+        }
+    }
+
+    return energy;
+}
+
+double polymerBendingPotentialEnergy(const Polymer& polymer)
+{
+    if (polymer.bendingStiffness == 0.0)
+        return 0.0;
+
+    double energy = 0.0;
+
+    for (std::size_t i = 1; i + 1 < polymer.N; ++i)
+    {
+        Eigen::Vector3d a =
+            polymer.r.row(i).transpose() - polymer.r.row(i - 1).transpose();
+
+        Eigen::Vector3d b =
+            polymer.r.row(i + 1).transpose() - polymer.r.row(i).transpose();
+
+        for (Eigen::Index d = 0; d < 3; ++d)
+        {
+            a(d) -= polymer.box(d) * std::round(a(d) / polymer.box(d));
+            b(d) -= polymer.box(d) * std::round(b(d) / polymer.box(d));
+        }
+
+        const double lengthA = a.norm();
+        const double lengthB = b.norm();
+
+        if (lengthA == 0.0 || lengthB == 0.0)
+            throw std::runtime_error("Zero-length bond in bending potential");
+
+        const double cosine = a.dot(b) / (lengthA * lengthB);
+
+        energy += polymer.bendingStiffness * (1.0 - cosine);
+    }
+
+    return energy;
 }
 
 std::vector<double> solventRelativeSpeeds(const System& system)

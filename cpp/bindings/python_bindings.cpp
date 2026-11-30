@@ -170,6 +170,9 @@ PYBIND11_MODULE(mpcd_cpp, m)
         &mpcd::theoreticalSolventDiffusion,
         py::arg("system")
     );
+    m.def("computeBondForces", &mpcd::computeBondForces, py::arg("polymer"));
+    m.def("addWCAForces", &mpcd::addWCAForces, py::arg("polymer"));
+    m.def("computeForces", &mpcd::computeForces, py::arg("polymer"));
     
 
     py::class_<mpcd::CellList>(m, "CellList")
@@ -200,6 +203,11 @@ PYBIND11_MODULE(mpcd_cpp, m)
     .def_readonly("averagedVacfCounts", &mpcd::SolventSamples::averagedVacfCounts)
     .def(py::self += py::self);
 
+    py::enum_<mpcd::SelfAvoidanceMode>(m, "SelfAvoidanceMode")
+    .value("Off", mpcd::SelfAvoidanceMode::Off)
+    .value("WCA", mpcd::SelfAvoidanceMode::WCA)
+    .export_values();
+
     // Polymer bindings
     py::class_<mpcd::Polymer>(m, "Polymer")
     .def(
@@ -225,7 +233,8 @@ PYBIND11_MODULE(mpcd_cpp, m)
 
     .def(
         "initPositionsRandomWalk",
-        &mpcd::Polymer::initPositionsRandomWalk
+        &mpcd::Polymer::initPositionsRandomWalk,
+        py::arg("minDistance") = 0.0
     )
 
     .def(
@@ -265,6 +274,16 @@ PYBIND11_MODULE(mpcd_cpp, m)
 
     .def("wrapPositions", &mpcd::Polymer::wrapPositions)
     .def("unwrappedPositions", &mpcd::Polymer::unwrappedPositions)
+    .def("setSelfAvoidance", &mpcd::Polymer::setSelfAvoidance, py::arg("mode"), py::arg("sigma") = 0.0, py::arg("epsilon") = 0.0)
+    .def(
+        "setBendingStiffness",
+        &mpcd::Polymer::setBendingStiffness,
+        py::arg("kappa")
+    )
+    .def_readonly(
+        "bendingStiffness",
+        &mpcd::Polymer::bendingStiffness
+    )
 
     .def_property_readonly(
         "images",
@@ -308,6 +327,7 @@ PYBIND11_MODULE(mpcd_cpp, m)
         "dt",
         &mpcd::Polymer::dt
     )
+
 
     .def_property_readonly(
         "r",
@@ -405,6 +425,11 @@ PYBIND11_MODULE(mpcd_cpp, m)
         &mpcd::PolymerSamples::endToEndDistance
     )
     .def_readonly(
+        "radiusOfGyration",
+        &mpcd::PolymerSamples::radiusOfGyration
+    )
+    
+    .def_readonly(
         "frameSteps",
         &mpcd::PolymerSamples::frameSteps
     )
@@ -487,6 +512,8 @@ PYBIND11_MODULE(mpcd_cpp, m)
     m.def("polymerPositionsRelativeToCenterOfMass", &mpcd::polymerPositionsRelativeToCenterOfMass);
     m.def("polymerGyrationTensor", &mpcd::polymerGyrationTensor);
     m.def("polymerRadiusOfGyration", &mpcd::polymerRadiusOfGyration);
+    m.def("polymerGyrationEigenvalues", &mpcd::polymerGyrationEigenvalues, py::arg("polymer"));
+    
 
     py::class_<mpcd::CoupledSamples>(m, "CoupledSamples")
     .def_readonly(
